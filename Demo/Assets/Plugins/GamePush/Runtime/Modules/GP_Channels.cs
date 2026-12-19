@@ -7,7 +7,6 @@ using UnityEngine.Events;
 using GamePush.Utilities;
 using GamePush.Native;
 using GamePush.Overlays;
-using System;
 
 namespace GamePush
 {
