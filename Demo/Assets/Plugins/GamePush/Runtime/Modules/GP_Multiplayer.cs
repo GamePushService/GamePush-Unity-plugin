@@ -63,8 +63,6 @@ namespace GamePush
         static bool UseJsTokens => false;
         static bool NativeSession => true;
 #endif
-        static bool _liveConnected;
-        static bool _liveHost;
 
         static GP_Data LiveGet(string method)
         {
@@ -614,12 +612,9 @@ namespace GamePush
             switch (eventName)
             {
                 case "connect":
-                    _liveConnected = true;
                     _connect?.Invoke(data);
                     break;
                 case "disconnect":
-                    _liveConnected = false;
-                    _liveHost = false;
                     _disconnect?.Invoke(data);
                     break;
                 case "error:connect":
@@ -664,15 +659,12 @@ namespace GamePush
             switch (eventName)
             {
                 case "awaitingHost":
-                    _liveHost = false;
                     _awaitingHost?.Invoke();
                     break;
                 case "becameHost":
-                    _liveHost = true;
                     _becameHost?.Invoke();
                     break;
                 case "becamePeer":
-                    _liveHost = false;
                     _becamePeer?.Invoke();
                     break;
             }
@@ -730,9 +722,8 @@ namespace GamePush
                 NativePlayer.Adopt(GP_Player.GetID(), GP_Player.GetName());
                 MultiplayerConnectResultData result =
                     await NativeMultiplayer.ConnectWithTransport(envelope.data, _connectOperation?.Token ?? CancellationToken.None);
-                if (envelope.generation == 0 ||
-                    CompleteSuccess(ref _connectOperation, envelope.generation, result))
-                    _liveConnected = true;
+                if (envelope.generation != 0)
+                    CompleteSuccess(ref _connectOperation, envelope.generation, result);
             }
             catch (Exception exception)
             {
@@ -761,7 +752,6 @@ namespace GamePush
                 CompleteSuccess(ref _connectOperation, envelope.generation, result))
             {
 #if UNITY_EDITOR
-                _liveConnected = true;
                 if (Play2WebLive)
                 {
                     GP_Play2Web.Call("Multiplayer_IsHost");
@@ -781,10 +771,6 @@ namespace GamePush
             if (envelope.generation == 0 ||
                 CompleteSuccess(ref _disconnectOperation, envelope.generation, true))
             {
-#if UNITY_EDITOR
-                _liveConnected = false;
-                _liveHost = false;
-#endif
                 _disconnect?.Invoke(new GP_Data(envelope.data));
             }
         }
@@ -843,17 +829,11 @@ namespace GamePush
         private void CallOnMultiplayerHostMigrated(string data) => _hostMigrated?.Invoke(new GP_Data(data));
         private void CallOnMultiplayerBecameHost()
         {
-#if UNITY_EDITOR
-            _liveHost = true;
-#endif
             _becameHost?.Invoke();
         }
 
         private void CallOnMultiplayerBecamePeer()
         {
-#if UNITY_EDITOR
-            _liveHost = false;
-#endif
             _becamePeer?.Invoke();
         }
 
